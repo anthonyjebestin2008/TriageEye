@@ -1,0 +1,11 @@
+{
+  "_comment": "SAMPLE DATA for the demo. Coordinates are approximate - replace with a verified, trauma-capable hospital list (e.g. from the state EMS / 108 service) before any real use.",
+  "hospitals": [
+    {"name": "Kauvery Hospital, Alwarpet", "lat": 13.0345, "lon": 80.2540},
+    {"name": "Apollo Hospitals, Greams Road", "lat": 13.0630, "lon": 80.2520},
+    {"name": "MIOT International, Manapakkam", "lat": 13.0224, "lon": 80.1862},
+    {"name": "Sri Ramachandra Medical Centre, Porur", "lat": 13.0356, "lon": 80.1460},
+    {"name": "Government Royapettah Hospital", "lat": 13.0540, "lon": 80.2650},
+    {"name": "Rajiv Gandhi Government General Hospital", "lat": 13.0810, "lon": 80.2755}
+  ]
+}

@@ -1,0 +1,7 @@
+# Core (enough to run the demo videos, dashboard, tests and evaluation)
+opencv-python>=4.8
+numpy>=1.24
+
+# Optional
+requests>=2.31        # only if you set TRIAGEEYE_WEBHOOK
+ultralytics>=8.2      # only for --backend yolo (real CCTV footage)

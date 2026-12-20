@@ -1,0 +1,82 @@
+{
+  "summary": {
+    "confusion": {
+      "tp": 15,
+      "fn": 0,
+      "fp": 0,
+      "tn": 6
+    },
+    "precision": 1.0,
+    "recall": 1.0,
+    "seeds": 3,
+    "note": "synthetic scenes only"
+  },
+  "rows": [
+    {
+      "scenario": "crash_bike",
+      "runs": 3,
+      "incident_correct": 3,
+      "flags_exact": 3,
+      "median_alert_delay_s": 0.32,
+      "levels": [
+        "CRITICAL"
+      ]
+    },
+    {
+      "scenario": "crash_pedestrian",
+      "runs": 3,
+      "incident_correct": 3,
+      "flags_exact": 3,
+      "median_alert_delay_s": 0.36,
+      "levels": [
+        "CRITICAL"
+      ]
+    },
+    {
+      "scenario": "hit_and_run",
+      "runs": 3,
+      "incident_correct": 3,
+      "flags_exact": 3,
+      "median_alert_delay_s": 0.36,
+      "levels": [
+        "CRITICAL"
+      ]
+    },
+    {
+      "scenario": "fire_crash",
+      "runs": 3,
+      "incident_correct": 3,
+      "flags_exact": 3,
+      "median_alert_delay_s": 0.32,
+      "levels": [
+        "CRITICAL"
+      ]
+    },
+    {
+      "scenario": "collapse",
+      "runs": 3,
+      "incident_correct": 3,
+      "flags_exact": 3,
+      "median_alert_delay_s": 4.0,
+      "levels": [
+        "MEDIUM"
+      ]
+    },
+    {
+      "scenario": "normal_traffic",
+      "runs": 3,
+      "incident_correct": 3,
+      "flags_exact": null,
+      "median_alert_delay_s": null,
+      "levels": []
+    },
+    {
+      "scenario": "near_miss",
+      "runs": 3,
+      "incident_correct": 3,
+      "flags_exact": null,
+      "median_alert_delay_s": null,
+      "levels": []
+    }
+  ]
+}

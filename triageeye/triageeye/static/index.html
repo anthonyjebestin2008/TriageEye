@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TriageEye – Dispatcher Console</title>
+<style>
+  :root { --bg:#0e1116; --panel:#171b22; --line:#2a303b; --text:#e8ecf2; --mute:#8b95a5;
+          --crit:#e5384f; --high:#f08c2e; --med:#e0b52b; --ok:#2fb27a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; letter-spacing:.3px; }
+  header h1 span { color:var(--crit); }
+  .chip { background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:3px 10px; color:var(--mute); font-size:12px; }
+  .spacer { flex:1; }
+  input[type=password] { background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:6px; padding:6px 8px; width:110px; }
+  label.t { color:var(--mute); font-size:12px; display:flex; gap:6px; align-items:center; }
+  main { display:grid; grid-template-columns: minmax(320px, 1fr) minmax(340px, 1.2fr); gap:14px; padding:14px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .panel h2 { font-size:13px; text-transform:uppercase; letter-spacing:.8px; color:var(--mute); margin:0; padding:10px 12px; border-bottom:1px solid var(--line); }
+  #feed { width:100%; display:block; background:#000; min-height:180px; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); }
+  .stats div { background:var(--panel); padding:10px 12px; }
+  .stats b { display:block; font-size:20px; }
+  .stats small { color:var(--mute); }
+  .card { padding:12px; border-bottom:1px solid var(--line); }
+  .card:last-child { border-bottom:0; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .badge { font-weight:700; font-size:12px; padding:3px 9px; border-radius:6px; color:#fff; }
+  .CRITICAL { background:var(--crit); } .HIGH { background:var(--high); } .MEDIUM { background:var(--med); color:#222; }
+  .status-d { color:var(--ok); font-weight:600; }
+  .sum { margin:8px 0; font-size:15px; }
+  .why { color:var(--mute); font-size:12px; margin:4px 0 8px; }
+  .clock { font:700 22px ui-monospace,Consolas,monospace; }
+  .clock.stop { color:var(--ok); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0; }
+  .grid2 img { width:100%; border-radius:6px; border:1px solid var(--line); background:#000; }
+  .grid2 figcaption { color:var(--mute); font-size:11px; margin-top:2px; }
+  figure { margin:0; }
+  button { background:#2a303b; color:var(--text); border:1px solid #3a4352; border-radius:6px; padding:7px 12px; cursor:pointer; font-size:13px; }
+  button:hover { background:#343c4a; }
+  button.primary { background:var(--crit); border-color:var(--crit); font-weight:700; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .g { background:#10141a; border:1px dashed var(--line); border-radius:6px; padding:8px; margin-top:8px; font-size:13px; }
+  a { color:#7db7ff; }
+  .empty { padding:30px 12px; color:var(--mute); text-align:center; }
+  .note { padding:8px 12px; color:var(--mute); font-size:11px; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Triage<span>Eye</span> <small style="color:var(--mute);font-weight:400">dispatcher console</small></h1>
+  <span class="chip" id="st">connecting…</span>
+  <span class="spacer"></span>
+  <label class="t">Dispatcher PIN <input type="password" id="pin" placeholder="PIN" autocomplete="off"></label>
+  <label class="t"><input type="checkbox" id="auto"> auto-speak guidance</label>
+</header>
+<main>
+  <section>
+    <div class="panel">
+      <h2>Live feed <span id="feedmode" style="text-transform:none;letter-spacing:0">(faces &amp; plates pixelated)</span></h2>
+      <img id="feed" alt="live feed">
+      <div class="stats">
+        <div><b id="m_n">0</b><small>incidents</small></div>
+        <div><b id="m_det">–</b><small>median impact→alert</small></div>
+        <div><b id="m_disp">–</b><small>median alert→dispatch</small></div>
+      </div>
+      <div class="note">Demo build: dispatch is simulated and never contacts real emergency services.</div>
+    </div>
+  </section>
+  <section>
+    <div class="panel">
+      <h2>Triage briefs</h2>
+      <div id="list"><div class="empty">No incidents yet – watching the camera…</div></div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let incidents = [], lastJson = '', skew = 0, seen = new Set(), firstLoad = true;
+const pin = () => $('#pin').value.trim();
+
+function setFeed() {
+  const p = pin();
+  $('#feed').src = '/stream.mjpg' + (p ? '?pin=' + encodeURIComponent(p) : '') + (p ? '&' : '?') + 't=' + Date.now();
+  $('#feedmode').textContent = p ? '(dispatcher view – unmasked if PIN valid)' : '(faces & plates pixelated)';
+}
+$('#pin').addEventListener('change', () => { setFeed(); lastJson = ''; render(); });
+
+function fmt(s) { s = Math.max(0, Math.floor(s)); return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }
+function median(a) { if (!a.length) return null; a = a.slice().sort((x,y)=>x-y); const m = a.length>>1; return a.length%2 ? a[m] : (a[m-1]+a[m])/2; }
+
+function speak(text, lang) {
+  if (!('speechSynthesis' in window)) { alert('Speech not supported in this browser.'); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = lang; u.rate = 0.95;
+  const v = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(lang.slice(0,2)));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+function imgSrc(inc, key, clean) {
+  const f = inc.evidence[key]; if (!f) return '';
+  return `/evidence/${inc.id}/${f}` + (clean && pin() ? '?pin=' + encodeURIComponent(pin()) : '');
+}
+
+function card(inc) {
+  const tl = inc.timeline, ev = inc.evidence, f = inc.flags;
+  const disp = tl.dispatch_wall !== null;
+  const clean = !!pin();
+  const snap = imgSrc(inc, clean ? 'snapshot_clean' : 'snapshot_public', clean);
+  const clip = imgSrc(inc, clean ? 'clip_clean' : 'clip_public', clean);
+  const hosp = inc.hospital;
+  return `<div class="card" data-id="${esc(inc.id)}">
+    <div class="row"><span class="badge ${esc(inc.severity.level)}">${esc(inc.severity.level)} · ${inc.severity.score}</span>
+      <b>${esc(inc.id)}</b><span class="chip">${esc(inc.camera.id)}</span>
+      ${disp ? '<span class="status-d">✔ DISPATCHED</span>' : '<span class="chip">OPEN</span>'}</div>
+    <div class="sum">${esc(inc.summary)}</div>
+    <div class="why">Why this score: ${inc.severity.reasons.map(esc).join(' · ')}</div>
+    <div class="row">
+      <div><div class="clock ${disp ? 'stop' : ''}" data-alert="${tl.alert_wall}" data-disp="${tl.dispatch_wall ?? ''}" data-delay="${tl.detection_delay_s}">--:--</div>
+        <small style="color:var(--mute)">golden-hour clock (impact → ${disp ? 'dispatch' : 'now'})</small></div>
+      <div style="color:var(--mute);font-size:12px">impact→alert: <b style="color:var(--text)">${tl.detection_delay_s}s</b>
+        ${disp ? `<br>alert→dispatch: <b style="color:var(--text)">${tl.alert_to_dispatch_s}s</b>` : ''}</div>
+    </div>
+    <div class="grid2">
+      <figure>${snap ? `<img src="${snap}" alt="snapshot">` : ''}<figcaption>Snapshot ${clean ? '(unmasked)' : '(pixelated)'}</figcaption></figure>
+      <figure>${clip ? `<video src="${clip}" controls muted preload="metadata" style="width:100%;border-radius:6px;background:#000"></video><figcaption><a href="${clip}" target="_blank">open clip</a> ${clean ? '(unmasked)' : '(pixelated)'}</figcaption>` : '<figcaption>clip not available</figcaption>'}</figure>
+    </div>
+    <div class="row" style="color:var(--mute);font-size:12px">
+      Nearest hospital: <b style="color:var(--text)">${esc(hosp.name)}</b> ~${hosp.distance_km} km (est. ${hosp.eta_min_estimate} min)
+      · <a target="_blank" href="https://www.google.com/maps?q=${inc.camera.lat},${inc.camera.lon}">scene location</a></div>
+    <div class="g"><b>Bystander guidance</b><br>${esc(inc.guidance.en)}
+      <div class="row" style="margin-top:6px"><button data-speak="en-IN" data-id="${esc(inc.id)}">🔊 Speak (English)</button>
+      <button data-speak="ta-IN" data-id="${esc(inc.id)}">🔊 தமிழ்</button></div></div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" data-dispatch="${esc(inc.id)}" ${disp ? 'disabled' : ''}>🚑 Dispatch ambulance (simulated)</button>
+    </div></div>`;
+}
+
+function render() {
+  const list = $('#list');
+  if (!incidents.length) { list.innerHTML = '<div class="empty">No incidents yet – watching the camera…</div>'; }
+  else list.innerHTML = incidents.map(card).join('');
+  list.querySelectorAll('[data-dispatch]').forEach(b => b.onclick = async () => {
+    if (!pin()) { alert('Enter the dispatcher PIN first.'); return; }
+    const r = await fetch(`/api/incidents/${b.dataset.dispatch}/dispatch`, {method:'POST', headers:{'X-Pin': pin()}});
+    if (r.status === 403) alert('Wrong PIN'); else poll();
+  });
+  list.querySelectorAll('[data-speak]').forEach(b => b.onclick = () => {
+    const inc = incidents.find(i => i.id === b.dataset.id);
+    speak(b.dataset.speak.startsWith('ta') ? inc.guidance.ta : inc.guidance.en, b.dataset.speak);
+  });
+  const dets = incidents.map(i => i.timeline.detection_delay_s);
+  const disps = incidents.filter(i => i.timeline.alert_to_dispatch_s !== undefined).map(i => i.timeline.alert_to_dispatch_s);
+  $('#m_n').textContent = incidents.length;
+  $('#m_det').textContent = dets.length ? median(dets).toFixed(1) + 's' : '–';
+  $('#m_disp').textContent = disps.length ? median(disps).toFixed(1) + 's' : '–';
+}
+
+function tick() {
+  const now = Date.now()/1000 + skew;
+  document.querySelectorAll('.clock').forEach(el => {
+    const alert = parseFloat(el.dataset.alert), delay = parseFloat(el.dataset.delay);
+    const end = el.dataset.disp ? parseFloat(el.dataset.disp) : now;
+    el.textContent = fmt(delay + (end - alert));
+  });
+}
+
+async function poll() {
+  try {
+    const [s, l] = await Promise.all([fetch('/api/status').then(r => r.json()), fetch('/api/incidents').then(r => r.text())]);
+    skew = s.server_time - Date.now()/1000;
+    $('#st').textContent = `${s.camera} · ${s.backend} · ${s.fps} fps · ${s.running ? 'live' : 'idle'}`;
+    if (l !== lastJson) {
+      lastJson = l; incidents = JSON.parse(l); render();
+      incidents.forEach(i => {
+        if (!seen.has(i.id)) {
+          seen.add(i.id);
+          if (!firstLoad && $('#auto').checked) speak(i.guidance.en, 'en-IN');
+        }
+      });
+      firstLoad = false;
+    }
+  } catch (e) { $('#st').textContent = 'server unreachable'; }
+}
+setFeed(); poll(); setInterval(poll, 1000); setInterval(tick, 250);
+</script>
+</body>
+</html>
